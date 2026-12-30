@@ -138,7 +138,7 @@ node scripts/setup-pet.mjs
 本仓库**代码**以 MIT 许可发布（见 `LICENSE`），仅覆盖插件与桌宠源码。以下第三方资源各自保留其许可，**不随本仓库分发**：
 
 - **角色**：DeepSeek-chan（大肥鱼）Live2D 模型 —— 原画/拆分：神宫凉子；Live2D 建模：霓虹猫_NeonNeko；神宫凉子免费配布模型（社区镜像：[YJackie-Li/DeepSeek-chan](https://github.com/YJackie-Li/DeepSeek-chan)）。仅供个人使用，**禁止二次分发/转售模型文件**，公开使用请署名；详见模型内「使用须知」。
-- **声音**：852話「sasayaki」耳语声线（[BOOTH 配布页](https://booth.pm/ja/items/9443157)，`chibi-tts-sasayaki-oneesan` 配布包，含 `sasayaki` 模型；许可证见该包 README，Apache-2.0）；运行时 [simulacra-inc/chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)；读音模型 [simulacra-inc/chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi)。
+- **声音**：852話「sasayaki」耳语声线（[BOOTH 配布页](https://booth.pm/ja/items/9443157)，`chibi-tts-sasayaki-oneesan` 配布包，含 `sasayaki` 模型；**训练语音来自 hakoniwa 本人**）。许可：模型权重与基础代码 **Apache-2.0**（基础模型 simulacra-inc/chibi-tts，Apache-2.0；教师模型 Aratako/Irodori-TTS / Semantic-DACVAE-Japanese-32dim，MIT）；**个人·商用可，署名任意**；禁止公序良俗违规用途、冒充特定人物、诽谤中伤。运行时 [simulacra-inc/chibi-runtime](https://github.com/simulacra-inc/chibi-runtime)；读音模型 [simulacra-inc/chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi)。
 - **渲染**：[PixiJS](https://pixijs.com/) 6.5.10（MIT）、[pixi-live2d-display](https://github.com/guansss/pixi-live2d-display) 0.4.0（MIT）、Live2D Cubism Core 5.1（Live2D 专有许可，脚本从官方地址下载原文件）。
 - **过渡动作**：`WebMotion/*.motion3.json` 来自 [wsk-builds/deepseek-chan](https://github.com/wsk-builds/deepseek-chan)（仅脚本按需拉取）。
 - **思路参考**：[AIRI](https://github.com/moeru-ai/airi)（动作组 + 情绪/动作标签驱动的做法）。
