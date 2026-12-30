@@ -1,0 +1,26 @@
+{
+  "name": "@local/dsh-sasayaki-pet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "description": "asmr大肥鱼：监听 DSH 助手最终回复，后台翻成日语，用 DeepSeek-chan Live2D + 852話「sasayaki」耳语念出来；表情和动作随台词自动切换。",
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "pet",
+    "presets",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

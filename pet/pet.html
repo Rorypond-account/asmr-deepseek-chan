@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>asmr大肥鱼</title>
+<link rel="stylesheet" href="./pet.css">
+<script src="./vendor/pixi.min.js"></script>
+<script src="./vendor/live2dcubismcore.min.js"></script>
+<script src="./vendor/pixi-live2d-display.cubism4.min.js"></script>
+</head>
+<body>
+<div id="pet">
+  <canvas id="live2d"></canvas>
+
+  <div id="dragBar" title="按住拖动窗口"><span>⋮⋮ 拖动</span></div>
+
+  <div id="loading">正在醒来…</div>
+
+  <div id="subtitle"></div>
+
+  <div id="hud">
+    <span id="emoBadge" hidden></span>
+    <label id="speedWrap" title="语速（下一句生效）"><span class="lbl">语速</span>
+      <input id="speed" type="range" min="0.70" max="1.30" step="0.05" value="0.95">
+      <output id="speedVal">0.95×</output>
+    </label>
+    <button id="subToggle" type="button" class="hudBtn on" title="显示 / 隐藏字幕">字幕</button>
+    <button id="clickToggle" type="button" class="hudBtn" title="鼠标穿透：开启后鼠标点击直接穿到下面的窗口，不再点到桌宠；按 Ctrl+Alt+P 可切回">穿透</button>
+    <button id="stopBtn" type="button" title="停止（或点一下角色）">⏹<span class="stxt"> 停</span></button>
+    <label id="opacityWrap" title="桌宠透明度 10%–100%（会记住）"><span class="opLbl">透明</span>
+      <input id="opacity" type="range" min="0.10" max="1" step="0.05" value="1">
+      <output id="opacityVal">100%</output>
+    </label>
+  </div>
+
+  <div class="rz rzn" data-dir="n"></div>
+  <div class="rz rzs" data-dir="s"></div>
+  <div class="rz rze" data-dir="e"></div>
+  <div class="rz rzw" data-dir="w"></div>
+  <div class="rz rzne" data-dir="ne"></div>
+  <div class="rz rznw" data-dir="nw"></div>
+  <div class="rz rzse" data-dir="se"></div>
+  <div class="rz rzsw" data-dir="sw"></div>
+</div>
+<script type="module" src="./pet.js"></script>
+</body>
+</html>

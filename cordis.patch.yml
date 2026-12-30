@@ -1,0 +1,17 @@
+- insert:
+    - id: sasayaki-pet
+      name: '@local/dsh-sasayaki-pet'
+      config:
+        autoSpeak: true
+        maxChars: 0
+        debounceMs: 1200
+        # 翻译优先用 DSH 自己的模型（ctx.llm，沿用本会话正在用的 provider/model，推理档选最低）；
+        # 只有 ctx.llm 不可用/失败时才回退到下面这些 OpenAI 兼容 HTTP 端点
+        useLlm: true
+        translator:
+          endpoints:
+            - http://127.0.0.1:8080/v1
+            - http://127.0.0.1:8869/v1
+          model: ''
+          apiKey: ''
+          timeoutMs: 60000

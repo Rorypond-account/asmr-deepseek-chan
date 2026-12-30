@@ -1,0 +1,16 @@
+# 依赖 / 运行时（体积大且可按需安装）
+node_modules/
+pet/node_modules/
+
+# 第三方/授权受限资源（不随仓库分发，由 scripts/setup-pet.mjs 拉取；模型文件见 README 说明）
+pet/vendor/
+pet/models/
+
+# 个人开发笔记（含本机路径与调试记录，不要上传）
+PROJECT.md
+
+# 日志/临时文件
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
