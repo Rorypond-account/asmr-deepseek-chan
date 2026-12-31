@@ -2,6 +2,10 @@
     - id: sasayaki-pet
       name: '@local/dsh-sasayaki-pet'
       config:
+        # 总开关：false = 插件完全停用（不启动桌宠、不翻译不朗读），需重启 DSH
+        enabled: true
+        # 画面开关：false = 关 Live2D（隐藏桌宠窗口），语音照常；true = 正常显示
+        showPet: true
         autoSpeak: true
         maxChars: 0
         debounceMs: 1200

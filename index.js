@@ -7,7 +7,7 @@ import os from "node:os";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { makeTranslator, clampSpoken, parseResult, SYSTEM_PROMPT, cleanReplyText } from "./lib/translator.mjs";
-import { ensurePet, pingPet, petSpeak, petStop, killSpawnedPet } from "./lib/pet-client.mjs";
+import { ensurePet, pingPet, petSpeak, petStop, petHide, killSpawnedPet } from "./lib/pet-client.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PET_DIR = path.join(__dirname, "pet");
@@ -116,7 +116,10 @@ export function apply(ctx, config = {}) {
   const cfg = config && typeof config === "object" ? config : {};
   // DSH 这份桌宠用独立档案目录（%APPDATA%\sasayaki-pet-dsh），窗口位置/缩放/字幕/语速不与其它插件副本混用
   try { if (!process.env.SASAPET_PROFILE) process.env.SASAPET_PROFILE = "dsh"; } catch {}
+  // 总开关 enabled=false：插件完全停用（不拉桌宠、不翻译不朗读）
+  if (cfg.enabled === false) { log("plugin disabled (enabled=false); idle"); return; }
   const autoSpeak = cfg.autoSpeak !== false;
+  const showPet = cfg.showPet !== false; // false = 关 Live2D 画面（隐藏窗口），语音照常
   const maxChars = Number(cfg.maxChars) || 0;
   const debounceMs = Number(cfg.debounceMs) >= 100 ? Number(cfg.debounceMs) : 1200;
   const useLlm = cfg.useLlm !== false; // 优先用 DSH 自己的模型（ctx.llm）
@@ -156,6 +159,7 @@ export function apply(ctx, config = {}) {
         const ja = clampSpoken(r.ja, maxChars);
         try {
           await ensurePet(PET_DIR, { log });
+          if (showPet === false) { try { await petHide(); } catch {} }
           await petSpeak({ text: ja, emotion: r.emotion || "", action: r.action || "", id: "dsh-" + Date.now() });
           stats.spoken++; stats.lastAt = Date.now();
           log("spoke", { jaChars: ja.length, emotion: r.emotion || "", action: r.action || "", ms: Date.now() - t0, source, model: route ? route.provider + "/" + route.model : "" });
@@ -206,7 +210,7 @@ export function apply(ctx, config = {}) {
 
   // 启动时拉起桌宠（已有实例则复用）
   ensurePet(PET_DIR, { log })
-    .then((st) => log("plugin applied; pet ready", { ready: st && st.ready, translation: useLlm ? "dsh-llm(ctx.llm) -> fallback http" : "http", endpoints: translator.endpoints, maxChars, autoSpeak }))
+    .then(async (st) => { if (showPet === false) { try { await petHide(); } catch {} } log("plugin applied; pet ready", { ready: st && st.ready, translation: useLlm ? "dsh-llm(ctx.llm) -> fallback http" : "http", endpoints: translator.endpoints, maxChars, autoSpeak, showPet }); })
     .catch((e) => log("ensurePet failed", String((e && e.message) || e)));
 
   // 插件卸载 / DSH 退出时清理：停掉本插件拉起的桌宠（若桌宠是别的插件/自己启动的则不杀）

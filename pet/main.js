@@ -27,13 +27,43 @@ const MIME = {
 };
 
 let win = null;
-let state = { x: null, y: null, w: 380, h: 580, opacity: 1 };
+let state = { x: null, y: null, w: 380, h: 580, opacity: 1, muted: false, hidden: false };
 let pageState = { ready: false, speaking: false, text: "", emotion: "", speed: 0.95 };
 let currentAction = "";
 let clickThrough = false;
 const clampOpacity = (v) => Math.max(0.1, Math.min(1, Number(v) || 1));
 const CLICK_THROUGH_HOTKEYS = ["CommandOrControl+Alt+P", "CommandOrControl+Alt+Shift+P", "CommandOrControl+Alt+O", "CommandOrControl+Shift+F9"];
 let clickThroughHotkey = "";
+const SHOW_HOTKEYS = ["CommandOrControl+Alt+H", "CommandOrControl+Alt+Shift+H", "CommandOrControl+Alt+J", "CommandOrControl+Shift+F10"];
+const MUTE_HOTKEYS = ["CommandOrControl+Alt+M", "CommandOrControl+Alt+Shift+M", "CommandOrControl+Alt+K", "CommandOrControl+Alt+F10"];
+let showHotkey = "";
+let muteHotkey = "";
+
+/** 语音开关（静音）：true = 不说话（当前朗读立刻停、之后的 speak 直接丢弃） */
+function setMuted(muted) {
+  state.muted = !!muted;
+  if (!state.muted) { /* noop */ }
+  saveState();
+  sendPage({ type: "mute", muted: !!state.muted });
+  log("muted", !!state.muted);
+  return !!state.muted;
+}
+/** 画面开关（Live2D 显示）：true = 隐藏窗口（语音不受影响；speak 不会再把它弹出来） */
+function setHidden(hidden) {
+  state.hidden = !!hidden;
+  saveState();
+  if (win && !win.isDestroyed()) {
+    try {
+      if (state.hidden) win.hide();
+      else { win.showInactive(); win.setAlwaysOnTop(true, "floating"); }
+    } catch {}
+  }
+  sendPage({ type: "visibility", hidden: !!state.hidden });
+  log("hidden", !!state.hidden, "muted", !!state.muted);
+  return !!state.hidden;
+}
+/** 全部关闭：关画面 + 关语音 */
+function setAllOff() { setMuted(true); setHidden(true); return { muted: !!state.muted, hidden: !!state.hidden }; }
 
 /** 鼠标穿透：开=点击直接穿到下面的窗口（不再挡住/点到桌宠）；关=可点击。全局热键 Ctrl+Alt+P 随时切回。 */
 function setClickThrough(enabled) {
@@ -192,7 +222,7 @@ function createWindow() {
   try { win.setOpacity(clampOpacity(state.opacity)); } catch (e) { log("setOpacity failed", String((e && e.message) || e)); }
   try { win.setVisibleOnAllWorkspaces(true); } catch {}
   win.loadURL(`http://127.0.0.1:${PORT}/pet.html`);
-  win.once("ready-to-show", () => { try { win.showInactive(); } catch { win.show(); } });
+  win.once("ready-to-show", () => { try { if (!state.hidden) win.showInactive(); } catch { if (!state.hidden) win.show(); } });
   win.on("closed", () => { win = null; });
   win.webContents.on("render-process-gone", (_e, d) => log("renderer gone", d));
   win.webContents.on("console-message", (_e, level, message) => { if (level >= 2) log("console", level, message); });
@@ -221,6 +251,7 @@ async function handleApi(req, res, url) {
       ready: !!pageState.ready, speaking: !!pageState.speaking, text: pageState.text || "",
       emotion: pageState.emotion || "", speed: pageState.speed, action: pageState.action || currentAction,
       clickThrough, opacity: clampOpacity(state.opacity), subtitles: pageState.subtitles !== false, clickThroughHotkey: clickThroughHotkey || "NONE",
+      muted: !!state.muted, hidden: !!state.hidden, showHotkey: showHotkey || "NONE", muteHotkey: muteHotkey || "NONE",
       visible: win ? win.isVisible() : false, bounds: win ? win.getBounds() : null,
     });
   }
@@ -231,7 +262,8 @@ async function handleApi(req, res, url) {
   if (p === "/api/speak") {
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text) return json(res, 400, { ok: false, error: "text required" });
-    if (win && !win.isDestroyed() && !win.isVisible()) win.showInactive();
+    if (state.muted) { log("api speak skipped: muted", { chars: text.length }); return json(res, 200, { ok: true, accepted: false, muted: true }); }
+    if (win && !win.isDestroyed() && !win.isVisible() && !state.hidden) win.showInactive();
     const msg = { type: "speak", text, emotion: pickEmotion(body.emotion), action: String(body.action || "").trim().toLowerCase(), speed: Number(body.speed) || undefined, id: body.id || String(Date.now()) };
     sendPage(msg);
     currentAction = msg.action || "";
@@ -260,8 +292,14 @@ async function handleApi(req, res, url) {
     const now = setClickThrough(next);
     return json(res, 200, { ok: true, clickThrough: now, hotkey: clickThroughHotkey || "NONE" });
   }
-  if (p === "/api/show") { if (win) { win.showInactive(); win.setAlwaysOnTop(true, "floating"); } return json(res, 200, { ok: true }); }
-  if (p === "/api/hide") { if (win) win.hide(); return json(res, 200, { ok: true }); }
+  if (p === "/api/show") { setHidden(false); return json(res, 200, { ok: true, hidden: false, muted: !!state.muted }); }
+  if (p === "/api/hide") { setHidden(true); return json(res, 200, { ok: true, hidden: true }); }
+  if (p === "/api/mute") {
+    const next = body.toggle ? !state.muted : body.muted === undefined ? true : !!body.muted;
+    const now = setMuted(next);
+    return json(res, 200, { ok: true, muted: now });
+  }
+  if (p === "/api/alloff") { const r = setAllOff(); return json(res, 200, { ok: true, ...r }); }
   if (p === "/api/quit") { json(res, 200, { ok: true }); setTimeout(() => app.quit(), 50); return; }
   return json(res, 404, { ok: false, error: "unknown api" });
 }
@@ -294,7 +332,7 @@ function startServer() {
     const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 8 * 1024 * 1024 });
     wss.on("connection", (ws) => {
       pageSocket = ws;
-      ws.send(JSON.stringify({ type: "hello", state: pageState, clickThrough, hotkey: clickThroughHotkey || "NONE", opacity: clampOpacity(state.opacity) }));
+      ws.send(JSON.stringify({ type: "hello", state: pageState, clickThrough, hotkey: clickThroughHotkey || "NONE", opacity: clampOpacity(state.opacity), muted: !!state.muted, hidden: !!state.hidden, showHotkey: showHotkey || "NONE", muteHotkey: muteHotkey || "NONE" }));
       flushPending();
       ws.on("message", (raw) => {
         try {
@@ -348,8 +386,10 @@ if (!gotLock) {
       const menu = Menu.buildFromTemplate([
         { label: "停止说话", click: () => sendPage({ type: "stop" }) },
         { label: (clickThrough ? "关闭鼠标穿透" : "鼠标穿透") + (clickThroughHotkey ? "（" + clickThroughHotkey.replace("CommandOrControl", "Ctrl") + "）" : ""), click: () => setClickThrough(!clickThrough) },
+        { label: (state.muted ? "打开语音" : "关闭语音（静音）") + (muteHotkey ? "（" + muteHotkey.replace("CommandOrControl", "Ctrl") + "）" : ""), click: () => setMuted(!state.muted) },
+        { label: (state.hidden ? "显示 Live2D（打开画面）" : "关闭 Live2D（隐藏画面）") + (showHotkey ? "（" + showHotkey.replace("CommandOrControl", "Ctrl") + "）" : ""), click: () => setHidden(!state.hidden) },
+        { label: "全部关闭（画面 + 语音）" + (showHotkey ? "（" + showHotkey.replace("CommandOrControl", "Ctrl") + " 恢复画面）" : ""), click: () => setAllOff() },
         { type: "separator" },
-        { label: "隐藏桌宠", click: () => win.hide() },
         { label: "退出桌宠", click: () => app.quit() },
       ]);
       menu.popup({ window: win });
@@ -358,10 +398,16 @@ if (!gotLock) {
     for (const hk of CLICK_THROUGH_HOTKEYS) {
       try { if (globalShortcut.register(hk, () => setClickThrough(!clickThrough))) { clickThroughHotkey = hk; break; } } catch (e) { log("hotkey register error", hk, String((e && e.message) || e)); }
     }
-    log("hotkey registered", clickThroughHotkey || "NONE");
+    for (const hk of SHOW_HOTKEYS) {
+      try { if (globalShortcut.register(hk, () => setHidden(!state.hidden))) { showHotkey = hk; break; } } catch (e) { log("hotkey error", hk, String((e && e.message) || e)); }
+    }
+    for (const hk of MUTE_HOTKEYS) {
+      try { if (globalShortcut.register(hk, () => setMuted(!state.muted))) { muteHotkey = hk; break; } } catch (e) { log("hotkey error", hk, String((e && e.message) || e)); }
+    }
+    log("hotkey registered", { clickThrough: clickThroughHotkey || "NONE", show: showHotkey || "NONE", mute: muteHotkey || "NONE" });
   });
   app.on("will-quit", () => { try { globalShortcut.unregisterAll(); } catch {} });
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => { quitting = true; stopOp(); try { if (mouseWatch) mouseWatch.kill(); } catch {} });
-  app.on("second-instance", () => { if (win) { win.showInactive(); } });
+  app.on("second-instance", () => { setHidden(false); });
 }

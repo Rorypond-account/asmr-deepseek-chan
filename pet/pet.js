@@ -13,6 +13,33 @@ const stopBtn = $("#stopBtn");
 const dragBar = $("#dragBar");
 const subToggleBtn = $("#subToggle");
 const clickToggleBtn = $("#clickToggle");
+const muteToggleBtn = $("#muteToggle");
+const hideBtn = $("#hideToggle");
+let muted = false;
+let hiddenNow = false;
+function applyMuteUi(v) {
+  muted = !!v;
+  if (muteToggleBtn) {
+    muteToggleBtn.classList.toggle("on", !muted);
+    muteToggleBtn.textContent = muted ? "语音关" : "语音";
+    muteToggleBtn.title = muted ? "语音已关闭（点击打开）" : "语音开着（点击关闭：静音并停止朗读）";
+  }
+  if (muted) { try { stopPlayback("user"); } catch {} }
+}
+let hiddenRenderTimer = null;
+function applyHiddenRender(h) {
+  hiddenNow = !!h;
+  try {
+    if (hiddenNow) {
+      // 画面关了：停掉 PIXI 渲染（省 GPU），只用定时器跑 onTick 维持语音/口型/状态逻辑
+      try { if (app) app.ticker.stop(); } catch {}
+      if (!hiddenRenderTimer) hiddenRenderTimer = setInterval(() => { try { onTick(); } catch {} }, 33);
+    } else {
+      if (hiddenRenderTimer) { clearInterval(hiddenRenderTimer); hiddenRenderTimer = null; }
+      try { if (app) app.ticker.start(); } catch {}
+    }
+  } catch {}
+}
 const opacityEl = $("#opacity");
 const opacityValEl = $("#opacityVal");
 function applyOpacityUi(v) {
@@ -186,6 +213,7 @@ async function initLive2D() {
   model.motion("Idle");
   window.addEventListener("resize", () => requestAnimationFrame(fitModel));
   app.ticker.add(onTick, null, PIXI.UPDATE_PRIORITY.LOW);
+  if (hiddenNow) applyHiddenRender(true);
 }
 
 function fitModel() {
@@ -811,8 +839,14 @@ function connectWs() {
     if (m.type === "hello") {
       if (m.clickThrough !== undefined && clickToggleBtn) { clickToggleBtn.classList.toggle("on", !!m.clickThrough); clickToggleBtn.textContent = m.clickThrough ? "穿透开" : "穿透"; }
       if (m.opacity !== undefined) applyOpacityUi(m.opacity);
+      if (m.muted !== undefined) applyMuteUi(!!m.muted);
+      if (m.hidden !== undefined) applyHiddenRender(!!m.hidden);
+    } else if (m.type === "mute") {
+      applyMuteUi(!!m.muted);
+    } else if (m.type === "visibility") {
+      applyHiddenRender(!!m.hidden);
     } else if (m.type === "speak") {
-      speakText(m.text, { emotion: m.emotion, action: m.action, speed: m.speed, id: m.id });
+      if (!muted) speakText(m.text, { emotion: m.emotion, action: m.action, speed: m.speed, id: m.id });
     } else if (m.type === "stop") {
       stopPlayback("user");
     } else if (m.type === "emotion") {
@@ -941,6 +975,12 @@ function bindCanvasGestures() {
 async function boot() {
   applySpeed(speed, { persist: false, notify: false });
   stopBtn.addEventListener("click", () => stopPlayback("user"));
+  muteToggleBtn?.addEventListener("click", async () => {
+    try { await fetch("/api/mute", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ muted: !muted }) }); } catch {}
+  });
+  hideBtn?.addEventListener("click", async () => {
+    try { await fetch("/api/hide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }); } catch {}
+  });
   subToggleBtn?.addEventListener("click", () => {
     subtitlesOn = !subtitlesOn;
     try { localStorage.setItem("sasayaki.subtitle", subtitlesOn ? "1" : "0"); } catch {}
@@ -953,7 +993,7 @@ async function boot() {
     if (opacityValEl) opacityValEl.textContent = Math.round(v * 100) + "%";
     fetch("/api/opacity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opacity: v }) }).catch(() => {});
   });
-  fetch("/api/ping").then((r) => r.json()).then((j) => applyOpacityUi(j.opacity)).catch(() => {});
+  fetch("/api/ping").then((r) => r.json()).then((j) => { applyOpacityUi(j.opacity); if (j.muted !== undefined) applyMuteUi(!!j.muted); if (j.hidden !== undefined) applyHiddenRender(!!j.hidden); }).catch(() => {});
   clickToggleBtn?.addEventListener("click", async () => {
     try {
       await fetch("/api/clickthrough", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true }) });

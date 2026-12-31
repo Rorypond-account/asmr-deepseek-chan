@@ -199,7 +199,9 @@ html, body {
 /* 窗口被拖得很窄时（例如 240px）：隐藏“语速”文字和“停”字，保证 字幕 / 穿透 / ⏹ 都露得出来 */
 @media (max-width: 300px) {
   #speedWrap .lbl { display: none; }
-  #speed { width: 44px; }
+  #speed { width: 36px; }
+  .hudBtn, #stopBtn { padding: 2px 4px; }
+  #hud { gap: 4px 2px; padding: 4px 4px; }
   #stopBtn .stxt { display: none; }
   #hud { gap: 4px; padding: 4px 6px; }
 }
