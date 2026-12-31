@@ -1,4 +1,4 @@
-# asmr大肥鱼
+# asmr大肥鱼 · dsh-sasayaki-pet
 
 给 **DeepSeek Harness (DSH)** 用的本地插件：监听 DSH 助手的**最终回复**，在后台用 **DSH 当前正在使用的模型**（新开一次独立请求，不占对话上下文、不在聊天窗口里显示译文）翻译成日语并带情绪/动作标签，然后让桌面上的 **DeepSeek-chan（大肥鱼）Live2D** 透明小窗用 **852話「sasayaki」耳语声线**念给你听——左右耳交替、口型同步、按情绪换表情、按语气做小动作。
 
@@ -118,6 +118,7 @@ node scripts/setup-pet.mjs
 
 - 插件日志：`%USERPROFILE%\.dsh\sasayaki-pet-data\logs\plugin.log`（`spoke {jaChars,emotion,action,ms,source,model}` / `skip: translator unavailable` / `dsh llm translate unavailable/failed, fallback http` / `llm translate error ...`）。
 - 桌宠日志：`%APPDATA%\sasayaki-pet-dsh\pet.log`（DSH 拉起时用独立档案目录，窗口状态 `state.json` 也在这里，不会和别的启动方式共用缩放/位置记忆）。
+- **运行目录**：从 GitHub/npm 安装后插件文件在 DSH profile 目录（`~/.dsh/profiles/...`）里，DSH 会把该目录标成 Low 完整性沙盒——从那里直接跑 Electron 的鼠标监听子进程读不到全局点击（“点桌面看过去”失效）。所以首次启动时插件会把 `pet/` 镜像到非沙盒目录 `%LOCALAPPDATA%\asmr-deepseek-chan\pet` 并从那里启动（日志 `mirroring pet out of DSH profile`）；模型/依赖更新后自动重新镜像。
 - 端口：桌宠控制/页面 `127.0.0.1:8790`（同一时间只能跑一个桌宠实例）。
 - 常见问题：
   - **没声音**：看插件日志——`skip: translator unavailable` 说明翻译没拿到（检查 DSH 模型/路由是否正常，或配置回退端点）；`cannot get property "llm" without inject` 说明插件 `inject` 声明缺失（本仓库已含 `inject = ["llm"]`）。

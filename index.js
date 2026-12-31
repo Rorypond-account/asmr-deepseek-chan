@@ -114,6 +114,8 @@ export const inject = ["llm"];
 
 export function apply(ctx, config = {}) {
   const cfg = config && typeof config === "object" ? config : {};
+  // DSH 这份桌宠用独立档案目录（%APPDATA%\sasayaki-pet-dsh），窗口位置/缩放/字幕/语速不与其它插件副本混用
+  try { if (!process.env.SASAPET_PROFILE) process.env.SASAPET_PROFILE = "dsh"; } catch {}
   const autoSpeak = cfg.autoSpeak !== false;
   const maxChars = Number(cfg.maxChars) || 0;
   const debounceMs = Number(cfg.debounceMs) >= 100 ? Number(cfg.debounceMs) : 1200;
