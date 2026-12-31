@@ -5,7 +5,8 @@
   "type": "module",
   "main": "./index.js",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json"
   },
   "description": "asmr大肥鱼：监听 DSH 助手最终回复，后台翻成日语，用 DeepSeek-chan Live2D + 852話「sasayaki」耳语念出来；表情和动作随台词自动切换。",
   "files": [
@@ -15,6 +16,7 @@
     "pet",
     "presets",
     "scripts",
+    "locale",
     "README.md",
     "LICENSE"
   ],
