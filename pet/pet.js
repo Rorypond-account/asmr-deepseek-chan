@@ -27,16 +27,39 @@ function applyMuteUi(v) {
   if (muted) { try { stopPlayback("user"); } catch {} }
 }
 let hiddenRenderTimer = null;
+let preserveViewOnce = false;
+function destroyLive2D() {
+  // 关画面时彻底销毁 PIXI / WebGL 上下文与模型贴图：显存与贴图内存才会真正释放（只停 ticker 不会掉）
+  try {
+    if (app) {
+      try { const gl = app.renderer && app.renderer.gl; const ext = gl && gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext(); } catch {}
+      try { app.ticker.stop(); } catch {}
+      try { app.destroy(true, { children: true, texture: true, baseTexture: true }); } catch {}
+    }
+  } catch {}
+  app = null;
+  model = null;
+  fit = null;
+  earRig = null;
+  earRigWrapped = false;
+  earAngleNow = 0;
+}
 function applyHiddenRender(h) {
   hiddenNow = !!h;
   try {
     if (hiddenNow) {
-      // 画面关了：停掉 PIXI 渲染（省 GPU），只用定时器跑 onTick 维持语音/口型/状态逻辑
-      try { if (app) app.ticker.stop(); } catch {}
       if (!hiddenRenderTimer) hiddenRenderTimer = setInterval(() => { try { onTick(); } catch {} }, 33);
+      destroyLive2D();
     } else {
       if (hiddenRenderTimer) { clearInterval(hiddenRenderTimer); hiddenRenderTimer = null; }
-      try { if (app) app.ticker.start(); } catch {}
+      if (!app) {
+        preserveViewOnce = true;
+        initLive2D()
+          .then(() => { if (ready) loadingEl.classList.add("hidden"); })
+          .catch((err) => console.error("Live2D reload failed:", err));
+      } else {
+        try { app.ticker.start(); } catch {}
+      }
     }
   } catch {}
 }
@@ -187,7 +210,10 @@ function repairNoseHighlight(model) {
 }
 
 async function initLive2D() {
+  if (app) return;
   const host = $("#pet");
+  // destroy(true) 会把 canvas 从 DOM 移除；重建时先塞回 #pet 最前面
+  try { if (canvas && !canvas.parentNode && host) host.insertBefore(canvas, host.firstChild); } catch {}
   app = new PIXI.Application({
     view: canvas,
     backgroundAlpha: 0,
@@ -237,6 +263,9 @@ function fitModel() {
     zoom = clamp(savedView.zoom, ZOOM_MIN, ZOOM_MAX);
     panX = savedView.panX;
     panY = savedView.panY;
+    clampPan();
+  } else if (preserveViewOnce) {
+    preserveViewOnce = false; // 关画面又打开后的重建：保留当前缩放/平移
     clampPan();
   } else {
     zoom = 1; panX = 0; panY = 0;
@@ -734,7 +763,7 @@ function setupEarRig() {
 }
 
 function onTick() {
-  if (!model) return;
+  if (model) {
   const cm = model.internalModel.coreModel;
   const k = playing ? 0.55 : 0.35;
   mouthCur += (mouthTarget - mouthCur) * k;
@@ -794,6 +823,7 @@ function onTick() {
       } catch {}
     }
   }
+  } // end if (model)：画面关闭时 model=null，但语音调度/字幕/结束检测仍靠定时器调用 onTick 继续
 
   if (!playing || !audioCtx) return;
   const now = audioCtx.currentTime;
@@ -993,7 +1023,9 @@ async function boot() {
     if (opacityValEl) opacityValEl.textContent = Math.round(v * 100) + "%";
     fetch("/api/opacity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opacity: v }) }).catch(() => {});
   });
-  fetch("/api/ping").then((r) => r.json()).then((j) => { applyOpacityUi(j.opacity); if (j.muted !== undefined) applyMuteUi(!!j.muted); if (j.hidden !== undefined) applyHiddenRender(!!j.hidden); }).catch(() => {});
+  let bootPing = null;
+  try { bootPing = await (await fetch("/api/ping")).json(); } catch {}
+  if (bootPing) { applyOpacityUi(bootPing.opacity); if (bootPing.muted !== undefined) applyMuteUi(!!bootPing.muted); if (bootPing.hidden) hiddenNow = true; }
   clickToggleBtn?.addEventListener("click", async () => {
     try {
       await fetch("/api/clickthrough", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: true }) });
@@ -1001,6 +1033,7 @@ async function boot() {
   });
   // 透明窗口长时间/频繁改透明度后，Chromium 偶尔会把 WebGL 上下文弄丢（画面冻住=没有待机动作）。监听并自动重载页面恢复
   canvas.addEventListener("webglcontextlost", (e) => {
+    if (hiddenNow) return; // 关画面时是我们主动 loseContext 释放显存，别触发整页重载
     try { e.preventDefault(); } catch {}
     console.warn("webgl context lost - reloading pet page");
     setTimeout(() => { try { location.reload(); } catch {} }, 700);
@@ -1010,13 +1043,18 @@ async function boot() {
   connectWs();
   applySubtitlePref();
 
-  initLive2D()
-    .then(() => { if (ready) loadingEl.classList.add("hidden"); })
-    .catch((err) => {
-      console.error("Live2D load failed:", err);
-      loadingEl.textContent = "角色加载失败";
-      loadingEl.style.color = "#ff9b9b";
-    });
+  if (hiddenNow) {
+    // 以“关画面”状态启动：先不建 Live2D（省显存/内存），只加载语音；等切回画面时再 initLive2D
+    loadingEl.classList.add("hidden");
+  } else {
+    initLive2D()
+      .then(() => { if (ready) loadingEl.classList.add("hidden"); })
+      .catch((err) => {
+        console.error("Live2D load failed:", err);
+        loadingEl.textContent = "角色加载失败";
+        loadingEl.style.color = "#ff9b9b";
+      });
+  }
 
   try {
     const res = await fetch("./models/sasayaki/chibi-tts-sasayaki-int8.gguf");
