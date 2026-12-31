@@ -89,7 +89,9 @@ node scripts/setup-pet.mjs
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `autoSpeak` | `true` | 是否自动朗读 |
+| `enabled` | `true` | **总开关**：`false` = 插件完全停用（不启动桌宠、不翻译、不朗读） |
+| `showPet` | `true` | **画面开关**：`false` = 关 Live2D（桌宠窗口隐藏，语音照常） |
+| `autoSpeak` | `true` | **语音开关**：`false` = 关语音（不朗读；自动回复会被跳过，手动调用仍可发声） |
 | `maxChars` | `0` | `0` = 全文；`>0` 只念前 N 字 |
 | `debounceMs` | `1200` | 等回复稳定的毫秒数（`turn/end` 会立即提交） |
 | `useLlm` | `true` | 优先用 DSH 自己的模型（`ctx.llm`，沿用本会话 provider/model 且选最低推理档） |
@@ -109,10 +111,22 @@ node scripts/setup-pet.mjs
 
 - **移动**：按住顶部「⋮⋮ 拖动」条（任何缩放都可用）或未放大时直接拖角色；**改大小**：拖四边/四角。
 - **缩放**：滚轮以指针为中心 1–5×，双击复位；**记住**缩放与位置。
-- **悬停底部控制条**：表情徽章、语速 0.70–1.30、字幕开关、鼠标穿透、⏹ 停止；第二行透明度 10%–100%。
-- **鼠标穿透**：全局热键 `Ctrl+Alt+P`（被占用时回退 `Ctrl+Alt+Shift+P` / `Ctrl+Alt+O` / `Ctrl+Shift+F9`，实际生效键见提示与右键菜单）。
+- **悬停底部控制条**：第一行 表情徽章、语速 0.70–1.30、「字幕」开关、「穿透」开关、**「语音」开关**（点击关/开语音，立即静音并丢弃后续朗读）、**「画面」开关**（点击关 Live2D：隐藏窗口并停止渲染，语音照常；之后朗读不会把窗口弹出）、⏹ 停止；第二行 透明度 10%–100%。
 - **点击**：点桌面任意处 → 看过去；点桌宠 → 随机表情 + 耳朵快速抖动 + 停朗读（正在说话时）。
-- **右键菜单**：停止说话 / 鼠标穿透 / 隐藏桌宠 / 退出桌宠。
+- **右键菜单**：停止说话 / 关闭·打开语音 / 关闭·显示 Live2D / **全部关闭（画面+语音）** / 鼠标穿透 / 退出桌宠。
+
+### 开关与快捷键
+
+| 功能 | 全局热键（首选 → 被占用时依次回退） | 本机实测生效 | 其他入口 |
+|---|---|---|---|
+| **关 Live2D（隐藏画面）/ 恢复** | `Ctrl+Alt+H` → `Ctrl+Alt+Shift+H` → `Ctrl+Alt+J` → `Ctrl+Shift+F10` | `Ctrl+Alt+H` | 控制条「画面」按钮；右键菜单；`POST /api/hide` / `/api/show`；配置 `showPet:false` |
+| **关语音（静音）/ 恢复** | `Ctrl+Alt+M` → `Ctrl+Alt+Shift+M` → `Ctrl+Alt+K` → `Ctrl+Alt+F10` | `Ctrl+Alt+Shift+M`（`Ctrl+Alt+M` 被别的程序占用） | 控制条「语音」按钮；右键菜单；`POST /api/mute {"muted":true|false}`；配置 `autoSpeak:false` |
+| **鼠标穿透 / 恢复** | `Ctrl+Alt+P` → `Ctrl+Alt+Shift+P` → `Ctrl+Alt+O` → `Ctrl+Shift+F9` | `Ctrl+Alt+Shift+P`（`Ctrl+Alt+P` 被占用） | 控制条「穿透」按钮；右键菜单；`POST /api/clickthrough` |
+| **全部关闭（画面+语音）** | —（先按上述热键恢复画面，再开语音） | — | 右键菜单「全部关闭」；`POST /api/alloff`；配置 `enabled:false` |
+
+- 实际生效的热键可在 `GET /api/ping` 的 `showHotkey / muteHotkey / clickThroughHotkey` 以及右键菜单里看到（热键被别的软件占用时会自动换候选）。
+- 开关状态持久存在 `state.json`（`muted` / `hidden`），重启桌宠保持；静音时插件发来的自动朗读会被丢弃（`/api/speak` 返回 `accepted:false`），只关画面时朗读照常出声但不会把窗口弹出来。
+- 桌宠隐藏（只关画面）后窗口看不到，**恢复靠热键 `Ctrl+Alt+H`**（或用插件工具/接口 `/api/show`）。
 
 ## 日志与排障
 
@@ -125,7 +139,7 @@ node scripts/setup-pet.mjs
   - **日志写 `dsh llm translate unavailable/failed, fallback http`**：DSH 的 `ctx.llm` 调用失败，回退端点也没启动 → 检查 DSH 版本是否提供 `ctx.llm` / 模型是否可用。
   - **启动超时**：`pet/node_modules/electron/dist/electron.exe` 是否存在（重跑 `node scripts/setup-pet.mjs`）；或 8790 被其他程序占用。
   - **窗口出现在屏幕外/想重置**：关掉桌宠后删除 `%APPDATA%\sasayaki-pet-dsh\state.json` 再启动。
-- 临时停用：`autoSpeak: false`（仍然显示桌宠但不自动念）或卸载插件。
+- 临时停用（配置，改完重启 DSH）：`autoSpeak: false` 关语音（仍显示桌宠）；`showPet: false` 关 Live2D（隐藏窗口，语音照常）；`enabled: false` 全关（不启动桌宠、不翻译、不朗读）。桌宠界面上的「语音」「画面」「全部关闭」按钮/热键无需重启即可随时切换。
 
 ## 隐私与网络
 
